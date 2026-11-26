@@ -1,0 +1,131 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Feuille de centrage</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f5;color:#162f3b;font:16px system-ui}header,main{padding:1rem clamp(1rem,4vw,4rem)}header{background:#143945;color:white}h1{font-size:clamp(1.6rem,4vw,2.5rem);margin:.3rem 0}h2{font-size:1.2rem}button,select,input{font:inherit;color:inherit}button,select,.file{border:1px solid #aac1c4;background:white;padding:.6rem .9rem;border-radius:.5rem;cursor:pointer}nav,.tools,.cards{display:flex;gap:.55rem;flex-wrap:wrap;margin:1rem 0}button[aria-pressed=true]{background:#126562;color:white}.card{flex:1;min-width:150px;background:white;border-top:4px solid #26847e;padding:1rem;border-radius:.5rem}.card strong{display:block;font-size:1.5rem;margin:.35rem 0}.scroll{overflow:auto;max-height:65vh;border:1px solid #cad7d8;background:white}table{border-collapse:separate;border-spacing:0;font-size:.88rem}td{border:solid #dbe3e3;border-width:0 1px 1px 0;padding:.3rem;white-space:pre-wrap;min-width:2rem}td:first-child{position:sticky;left:0;background:#f1f6f6;color:#435b65}td input,td select{width:100%;min-width:4.5rem;border:1px solid #a9c5c3;background:#f2fbfa;padding:.4rem;border-radius:.3rem}td input[type=checkbox]{width:1.2rem;min-width:0;height:1.2rem}.value{font-variant-numeric:tabular-nums;text-align:right}.file input{max-width:15em}.error{color:#aa3019}small{color:#516674}button:focus-visible,input:focus-visible{outline:3px solid #e1902c}
+</style>
+<header><h1>Feuille de centrage</h1>Comparaison avec le classeur Numbers · V5</header><main>
+<div class="tools"><label class="file">Ouvrir une feuille HTML <input id="load" type="file" accept=".html"></label><button id="save" hidden>Enregistrer une copie</button></div>
+<p id="status" role="status"></p><section class="cards" id="cards"></section><nav id="tabs" aria-label="Tableaux"></nav><h2 id="heading"></h2><div class="scroll" id="grid"></div></main>
+<script type="application/json" id="model">[]</script>
+<script>
+'use strict';
+let model=JSON.parse(document.getElementById('model').textContent);
+let active=0, cache=new Map();
+const $=id=>document.getElementById(id);
+function number(v){
+  const n=typeof v==='string'?Number(v.trim().replace(',','.')):Number(v);
+  if(!Number.isFinite(n)) throw Error('Valeur non numérique');
+  return n;
+}
+function cell(t,key){
+  if(key.includes(':')){
+    const [a,b]=key.split(':'); const values=[];
+    for(let r=+a.slice(1);r<=+b.slice(1);r++)
+      for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++)
+        values.push(cell(t,String.fromCharCode(c)+r));
+    return values;
+  }
+  const id=t+'/'+key;
+  if(cache.has(id)) return cache.get(id);
+  const x=model[t].cells[key];
+  const value=x?.f?evaluate(x.f):x?.v??0;
+  cache.set(id,value);return value;
+}
+function evaluate(x){
+  if(!Array.isArray(x)) return x;
+  const [op,a,b,c]=x;
+  if(op==='cell')return cell(a,b);
+  if(op==='IF')return evaluate(a)?evaluate(b):evaluate(c);
+  if(op==='IFERROR'){try{return evaluate(a)}catch{return evaluate(b)}}
+  if(op==='SUM')return x.slice(1).flatMap(y=>evaluate(y)).reduce((s,v)=>s+(typeof v==='number'?v:0),0);
+  const left=evaluate(a),right=evaluate(b);
+  if(op==='Eq')return left===right;
+  if(op==='NotEq')return left!==right;
+  const l=number(left),r=number(right);
+  switch(op){
+    case 'Add':return l+r;case 'Sub':return l-r;case 'Mult':return l*r;
+    case 'Div':if(r===0)throw Error('Division par zéro');return l/r;
+    case 'LtE':return l<=r;case 'GtE':return l>=r;case 'Gt':return l>r;case 'Lt':return l<r;
+    case 'ROUNDUP':case 'ROUNDDOWN':{
+      const factor=10**r, round=op==='ROUNDUP'?Math.ceil:Math.floor;
+      return Math.sign(l)*round(Math.abs(l)*factor)/factor;
+    }
+    default:throw Error('Opérateur inconnu');
+  }
+}
+const fmt=(v,places=2)=>number(v).toLocaleString('fr-FR',{maximumFractionDigits:places});
+function refresh(){
+  cache.clear();
+  for(const e of document.querySelectorAll('[data-result]')){
+    try{
+      const k=e.dataset.result, x=model[active].cells[k],v=cell(active,k);
+      e.textContent=x.percent?fmt(v*100)+' %':typeof v==='number'?fmt(v,3):String(v);
+      e.classList.remove('error');
+    }catch{e.textContent='Calcul impossible';e.classList.add('error')}
+  }
+  $('cards').replaceChildren();
+  const f=model.findIndex(t=>t.name==='Form F');if(f<0)return;
+  for(const [name,row] of [['Sans carburant',25],['Décollage',27],['Atterrissage',29]]){
+    const box=document.createElement('article');box.className='card';box.textContent=name;
+    const mass=document.createElement('strong'),cg=document.createElement('small');
+    try{
+      const weight=cell(f,'P'+row),moment=cell(f,'R'+row);
+      mass.textContent=fmt(weight)+' lb';
+      cg.textContent='Moment / 1 000 · '+fmt(moment);
+      if(row!==25)cg.textContent+=' · '+fmt(100*cell(f,row===27?'P38':'P41'))+' % MAC';
+    }catch{cg.textContent='Calcul impossible'}
+    box.append(mass,cg);$('cards').append(box);
+  }
+}
+function render(){
+  const t=model[active];$('save').hidden=!t;
+  $('tabs').replaceChildren();$('grid').replaceChildren();
+  if(!t){$('status').textContent='Ouvre ta feuille HTML personnelle pour charger les données sur cet appareil.';return}
+  $('status').textContent='Les champs en vert sont modifiables. Enregistre une copie pour conserver ta saisie.';
+  for(const [i,s] of model.entries()){
+    const b=document.createElement('button');b.textContent=s.name;b.setAttribute('aria-pressed',i===active);
+    b.onclick=()=>{active=i;render()};$('tabs').append(b);
+  }
+  $('heading').textContent=t.name;
+  const table=document.createElement('table');
+  for(let r=1;r<=t.rows;r++){
+    const tr=table.insertRow();tr.insertCell().textContent=r;
+    for(let c=0;c<t.cols;c++){
+      const k=String.fromCharCode(65+c)+r,x=t.cells[k];if(!x)continue;
+      const td=tr.insertCell();if(x.span)[td.rowSpan,td.colSpan]=x.span;
+      if(x.f){td.dataset.result=k;td.className='value';continue}
+      const tail=t.name==='Aircraft'&&k==='C4';
+      if(!tail&&typeof x.v==='string'){td.textContent=x.v;continue}
+      const input=document.createElement(tail?'select':'input');
+      input.setAttribute('aria-label',t.name+' '+k);
+      if(tail){
+        const refs=model.find(y=>y.cells.A1?.v==='Immat.');
+        for(let n=2;refs&&n<=refs.rows;n++)input.add(new Option(refs.cells['A'+n].v));
+        input.value=x.v;
+      }else if(typeof x.v==='boolean'){input.type='checkbox';input.checked=x.v}
+      else{input.value=x.v??'';if(typeof x.v==='number')input.inputMode='decimal'}
+      input.oninput=()=>{
+        const v=input.value.trim(),numeric=Number(v.replace(',','.'));
+        x.v=input.type==='checkbox'?input.checked:tail?input.value:v===''?null:Number.isFinite(numeric)?numeric:v;
+        refresh();
+      };td.append(input);
+    }
+  }
+  $('grid').append(table);refresh();
+}
+$('save').onclick=()=>{
+  const copy=document.documentElement.cloneNode(true);
+  for(const id of ['tabs','cards','grid','heading','status'])copy.querySelector('#'+id).replaceChildren();
+  copy.querySelector('#model').textContent=JSON.stringify(model).replace(/</g,'\\u003c');
+  const url=URL.createObjectURL(new Blob(['<!doctype html>'+copy.outerHTML],{type:'text/html'}));
+  const a=document.createElement('a');a.href=url;a.download='Feuille-de-centrage.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+$('load').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+    const raw=await file.text(), match=raw.match(/<script type="application\/json" id="model">([\s\S]*?)<\/script>/);
+    const data=JSON.parse(match[1]);if(!Array.isArray(data)||!data.length||!data.every(t=>t.cells&&t.rows&&t.cols))throw Error();
+    model=data;active=0;render();
+  }catch{$('status').textContent='Ce fichier ne contient pas de feuille compatible.'}
+};
+render();
+</script></html>
