@@ -2,8 +2,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f5;color:#162f3b;font:16px system-ui}header,main{padding:1rem clamp(1rem,4vw,4rem)}header{background:#143945;color:white}h1{font-size:clamp(1.6rem,4vw,2.5rem);margin:.3rem 0}h2{font-size:1.2rem}button,select,input{font:inherit;color:inherit}button,select,.file{border:1px solid #aac1c4;background:white;padding:.6rem .9rem;border-radius:.5rem;cursor:pointer}nav,.tools,.cards{display:flex;gap:.55rem;flex-wrap:wrap;margin:1rem 0}button[aria-pressed=true]{background:#126562;color:white}.card{flex:1;min-width:150px;background:white;border-top:4px solid #26847e;padding:1rem;border-radius:.5rem}.card strong{display:block;font-size:1.5rem;margin:.35rem 0}.scroll{overflow:auto;max-height:65vh;border:1px solid #cad7d8;background:white}table{border-collapse:separate;border-spacing:0;font-size:.88rem}td{border:solid #dbe3e3;border-width:0 1px 1px 0;padding:.3rem;white-space:pre-wrap;min-width:2rem}td:first-child{position:sticky;left:0;background:#f1f6f6;color:#435b65}td input,td select{width:100%;min-width:4.5rem;border:1px solid #a9c5c3;background:#f2fbfa;padding:.4rem;border-radius:.3rem}td input[type=checkbox]{width:1.2rem;min-width:0;height:1.2rem}.value{font-variant-numeric:tabular-nums;text-align:right}.file input{max-width:15em}.error{color:#aa3019}small{color:#516674}button:focus-visible,input:focus-visible{outline:3px solid #e1902c}
 </style>
-<header><h1>Feuille de centrage</h1>Comparaison avec le classeur Numbers · V5</header><main>
-<div class="tools"><label class="file">Ouvrir une feuille HTML <input id="load" type="file" accept=".html"></label><button id="save" hidden>Enregistrer une copie</button></div>
+<header><h1>Feuille de centrage</h1>C-130J-30 · Masse et centrage</header><main>
+<noscript>Ouvre cette feuille dans un navigateur qui exécute JavaScript pour afficher les calculs.</noscript><div class="tools"><label class="file" hidden>Choisir ma feuille personnelle <input id="load" type="file" accept=".html"></label><button id="save" hidden>Enregistrer une copie</button></div>
 <p id="status" role="status"></p><section class="cards" id="cards"></section><nav id="tabs" aria-label="Tableaux"></nav><h2 id="heading"></h2><div class="scroll" id="grid"></div></main>
 <script type="application/json" id="model">[]</script>
 <script>
@@ -78,8 +78,9 @@ function refresh(){
 }
 function render(){
   const t=model[active];$('save').hidden=!t;
+  $('load').closest('label').hidden=Boolean(t);
   $('tabs').replaceChildren();$('grid').replaceChildren();
-  if(!t){$('status').textContent='Ouvre ta feuille HTML personnelle pour charger les données sur cet appareil.';return}
+  if(!t){$('status').textContent='Cette page GitHub contient le lecteur. Si tu as déjà téléchargé Feuille-de-centrage.html, ouvre directement ce fichier dans ton navigateur ou sélectionne-le ici.';return}
   $('status').textContent='Les champs en vert sont modifiables. Enregistre une copie pour conserver ta saisie.';
   for(const [i,s] of model.entries()){
     const b=document.createElement('button');b.textContent=s.name;b.setAttribute('aria-pressed',i===active);
